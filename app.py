@@ -34,7 +34,7 @@ application = app
 # =====================================
 
 SKILLS = [
-    "python", "java", "c", "c++", "c#", "javascript",
+    "python", "java", "c++", "c#", "javascript",
     "typescript", "html", "css", "react", "node.js",
     "flask", "django", "streamlit", "fastapi",
 
@@ -44,7 +44,7 @@ SKILLS = [
     "computer vision", "generative ai",
 
     "sql", "mysql", "postgresql", "mongodb",
-    "nosql", "database management",
+    "nosql", "database management", "dbms",
 
     "excel", "power bi", "tableau",
     "pandas", "numpy", "scikit-learn",
@@ -53,10 +53,10 @@ SKILLS = [
     "git", "github", "aws", "azure",
     "docker", "kubernetes", "linux",
 
-    "rest api", "api", "api development",
+    "rest api", "api development",
     "object oriented programming",
     "data structures", "algorithms",
-    "operating systems", "dbms",
+    "operating systems",
 
     "problem solving", "communication",
     "teamwork", "leadership",
@@ -67,13 +67,86 @@ SKILLS = [
 
 
 # =====================================
+# RESUME SECTION HEADINGS
+# =====================================
+
+SECTION_ALIASES = {
+    "Contact Information": [
+        "contact", "contact information", "personal details"
+    ],
+    "Professional Summary": [
+        "professional summary", "summary", "profile",
+        "professional profile", "career objective",
+        "objective", "about me"
+    ],
+    "Education": [
+        "education", "academic background",
+        "educational qualifications", "academic qualifications"
+    ],
+    "Work Experience": [
+        "work experience", "professional experience",
+        "employment history", "experience",
+        "internship", "internship experience"
+    ],
+    "Skills": [
+        "skills", "technical skills", "key skills",
+        "technical expertise", "core competencies"
+    ],
+    "Projects": [
+        "projects", "academic projects",
+        "personal projects", "project experience",
+        "academic project"
+    ],
+    "Certifications": [
+        "certifications", "certificates",
+        "licenses and certifications"
+    ],
+    "Training": [
+        "training", "courses", "courses and training"
+    ],
+    "Achievements": [
+        "achievements", "awards", "accomplishments"
+    ]
+}
+
+RELEVANT_DESCRIPTION_SECTIONS = {
+    "Professional Summary",
+    "Work Experience",
+    "Projects"
+}
+
+
+# =====================================
 # TEXT NORMALIZATION
 # =====================================
 
 def normalize_text(text):
-    text = text.lower()
+
+    text = str(text).lower()
     text = re.sub(r"\s+", " ", text)
+
     return text.strip()
+
+
+def clean_heading(line):
+
+    line = line.strip().lower()
+
+    line = re.sub(r"^[\W_]+|[\W_]+$", "", line)
+
+    return re.sub(r"\s+", " ", line)
+
+
+def identify_heading(line):
+
+    cleaned = clean_heading(line)
+
+    for section, aliases in SECTION_ALIASES.items():
+
+        if cleaned in aliases:
+            return section
+
+    return None
 
 
 # =====================================
@@ -83,6 +156,7 @@ def normalize_text(text):
 def extract_resume_text(file):
 
     try:
+
         reader = PdfReader(file)
 
         text = ""
@@ -93,6 +167,7 @@ def extract_resume_text(file):
         return text.strip()
 
     except Exception:
+
         return ""
 
 
@@ -108,14 +183,35 @@ def extract_skills(text):
 
     for skill in SKILLS:
 
-        pattern = (
-            r"(?<![a-z0-9])"
-            + re.escape(skill)
-            + r"(?![a-z0-9])"
-        )
+        if skill == "c++":
+
+            pattern = r"(?<![a-z0-9])c\+\+(?![a-z0-9])"
+
+        elif skill == "c#":
+
+            pattern = r"(?<![a-z0-9])c#(?![a-z0-9])"
+
+        else:
+
+            pattern = (
+                r"(?<![a-z0-9])"
+                + re.escape(skill)
+                + r"(?![a-z0-9])"
+            )
 
         if re.search(pattern, text_lower):
             found.append(skill.title())
+
+    # Detect C programming only when there is clear context.
+    c_patterns = [
+        r"\bc programming\b",
+        r"\bprogramming in c\b",
+        r"\bc language\b",
+        r"\blanguage\s*:\s*c\b"
+    ]
+
+    if any(re.search(pattern, text_lower) for pattern in c_patterns):
+        found.append("C")
 
     return sorted(set(found))
 
@@ -126,7 +222,7 @@ def extract_skills(text):
 
 def extract_keywords(text, limit=20):
 
-    stop_words = [
+    ignored_words = {
         "the", "and", "for", "with", "from",
         "this", "that", "are", "our", "you",
         "your", "will", "have", "has", "been",
@@ -138,16 +234,19 @@ def extract_keywords(text, limit=20):
         "experience", "knowledge", "basic",
         "strong", "good", "new", "required",
         "preferred", "qualification", "qualifications",
-        "responsibility", "responsibilities"
-    ]
+        "responsibility", "responsibilities",
+        "able", "must", "also", "such", "any",
+        "all", "more", "other", "well", "etc",
+        "including", "include", "including"
+    }
 
     try:
 
         vectorizer = TfidfVectorizer(
-            stop_words=stop_words,
+            stop_words="english",
             ngram_range=(1, 2),
-            max_features=150,
-            token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z0-9+#.]*\b"
+            max_features=200,
+            token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z0-9+#.]{2,}\b"
         )
 
         matrix = vectorizer.fit_transform([text])
@@ -161,20 +260,36 @@ def extract_keywords(text, limit=20):
             reverse=True
         )
 
-        return [
-            word for word, score in ranked[:limit]
-            if score > 0
-        ]
+        keywords = []
+
+        for word, score in ranked:
+
+            if score <= 0:
+                continue
+
+            if word.lower() in ignored_words:
+                continue
+
+            if len(word) < 3:
+                continue
+
+            keywords.append(word)
+
+            if len(keywords) >= limit:
+                break
+
+        return keywords
 
     except Exception:
+
         return []
 
 
 # =====================================
-# RESUME MATCH SCORE
+# TEXT SIMILARITY
 # =====================================
 
-def calculate_similarity(resume_text, job_description):
+def calculate_text_similarity(resume_text, job_description):
 
     if not resume_text.strip() or not job_description.strip():
         return 0
@@ -200,11 +315,44 @@ def calculate_similarity(resume_text, job_description):
         return round(score * 100, 2)
 
     except Exception:
+
         return 0
 
 
 # =====================================
-# CONTACT INFORMATION DETECTION
+# MATCH SCORE
+# =====================================
+
+def calculate_match_score(
+    text_similarity,
+    matched_skills,
+    job_skills
+):
+
+    if job_skills:
+
+        skill_score = (
+            len(matched_skills) / len(job_skills)
+        ) * 100
+
+        # Transparent combined estimate:
+        # 60% text similarity + 40% skill coverage.
+        final_score = (
+            0.60 * text_similarity
+            + 0.40 * skill_score
+        )
+
+    else:
+
+        # If no recognized job skills are found,
+        # use text similarity alone.
+        final_score = text_similarity
+
+    return round(final_score, 2)
+
+
+# =====================================
+# CONTACT INFORMATION
 # =====================================
 
 def detect_contact_information(text):
@@ -218,15 +366,10 @@ def detect_contact_information(text):
         r"(?:\d[\s-]?){10}(?!\w)"
     )
 
-    email_found = bool(
-        re.search(email_pattern, text)
-    )
+    email_found = bool(re.search(email_pattern, text))
+    phone_found = bool(re.search(phone_pattern, text))
 
-    phone_found = bool(
-        re.search(phone_pattern, text)
-    )
-
-    return email_found or phone_found
+    return email_found and phone_found
 
 
 # =====================================
@@ -236,90 +379,111 @@ def detect_contact_information(text):
 def analyze_resume_sections(text):
 
     lines = [
-        line.strip().lower()
+        line.strip()
         for line in text.splitlines()
         if line.strip()
     ]
 
     sections = {
-        "Contact Information": detect_contact_information(text),
-        "Education": False,
-        "Work Experience": False,
-        "Skills": False,
-        "Projects": False,
-        "Certifications": False
+        "Contact Information": (
+            "Present"
+            if detect_contact_information(text)
+            else "Missing"
+        )
     }
 
-    heading_patterns = {
-        "Education": [
-            r"^education$",
-            r"^academic background$",
-            r"^educational qualification[s]?$"
-        ],
+    required_sections = [
+        "Professional Summary",
+        "Education",
+        "Work Experience",
+        "Skills",
+        "Projects",
+        "Certifications"
+    ]
 
-        "Work Experience": [
-            r"^work experience$",
-            r"^professional experience$",
-            r"^employment history$",
-            r"^experience$",
-            r"^internship experience$"
-        ],
+    detected = set()
 
-        "Skills": [
-            r"^skills$",
-            r"^technical skills$",
-            r"^key skills$",
-            r"^technical expertise$"
-        ],
+    for line in lines:
 
-        "Projects": [
-            r"^projects$",
-            r"^academic projects$",
-            r"^personal projects$",
-            r"^project experience$"
-        ],
+        heading = identify_heading(line)
 
-        "Certifications": [
-            r"^certifications$",
-            r"^certificates$",
-            r"^licenses and certifications$"
-        ]
-    }
+        if heading:
+            detected.add(heading)
 
-    for section, patterns in heading_patterns.items():
+    for section in required_sections:
 
-        for line in lines:
+        sections[section] = (
+            "Present" if section in detected else "Missing"
+        )
 
-            cleaned = re.sub(
-                r"[:\-]+$",
-                "",
-                line
-            ).strip()
-
-            if any(
-                re.match(pattern, cleaned)
-                for pattern in patterns
-            ):
-                sections[section] = True
-                break
-
-    return {
-        section: "Present" if found else "Missing"
-        for section, found in sections.items()
-    }
+    return sections
 
 
 # =====================================
-# PROFESSIONAL BULLET POINT REWRITER
+# EXTRACT PROJECT AND EXPERIENCE TEXT
+# =====================================
+
+def extract_description_lines(text):
+
+    lines = text.splitlines()
+
+    current_section = None
+    descriptions = []
+
+    bullet_pattern = r"^\s*(?:[•●▪*-]|\d+[.)])\s*"
+
+    for line in lines:
+
+        line = line.strip()
+
+        if not line:
+            continue
+
+        heading = identify_heading(line)
+
+        if heading:
+
+            current_section = heading
+            continue
+
+        if current_section not in RELEVANT_DESCRIPTION_SECTIONS:
+            continue
+
+        content = re.sub(
+            bullet_pattern,
+            "",
+            line
+        ).strip()
+
+        if len(content) < 30:
+            continue
+
+        if re.search(
+            r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}",
+            content
+        ):
+            continue
+
+        if re.search(r"https?://|www\.", content, re.I):
+            continue
+
+        if len(content.split()) < 5:
+            continue
+
+        descriptions.append(content)
+
+    return descriptions
+
+
+# =====================================
+# PROFESSIONAL BULLET SUGGESTIONS
 # =====================================
 
 def rewrite_bullet_points(text):
 
-    lines = text.splitlines()
+    descriptions = extract_description_lines(text)
 
     rewritten = []
-
-    bullet_pattern = r"^\s*(?:[•●▪*-]|\d+[.)])\s+"
 
     replacements = [
         (r"^worked on\b", "Contributed to"),
@@ -334,26 +498,15 @@ def rewrite_bullet_points(text):
         (r"^participated in\b", "Contributed to")
     ]
 
-    for line in lines:
+    for description in descriptions:
 
-        line = line.strip()
-
-        if not line:
-            continue
-
-        match = re.match(bullet_pattern, line)
-
-        if not match:
-            continue
+        content = description.strip()
 
         content = re.sub(
-            bullet_pattern,
+            r"^[•●▪*\-]+\s*",
             "",
-            line
-        ).strip()
-
-        if len(content) < 15:
-            continue
+            content
+        )
 
         content = content[0].upper() + content[1:]
 
@@ -378,9 +531,10 @@ def rewrite_bullet_points(text):
     if not rewritten:
 
         return [
-            "No clear bullet-point descriptions were detected.",
-            "Add bullet points under your Projects and Work Experience sections.",
-            "Start each bullet with an action verb and describe your actual contribution."
+            "Add clear descriptions under your Projects or Work Experience sections.",
+            "Explain what you developed, which technologies you used, and what your contribution was.",
+            "Use action verbs such as Developed, Designed, Implemented and Tested.",
+            "Include measurable results only when they are accurate."
         ]
 
     return rewritten[:10]
@@ -401,30 +555,32 @@ def generate_suggestions(
     if score < 40:
 
         suggestions.append(
-            "Your resume has limited text similarity with the job description. "
-            "Review the role requirements and highlight relevant experience."
+            "Your estimated resume match is low. "
+            "Review the job requirements and highlight relevant "
+            "projects, education and skills you genuinely possess."
         )
 
     elif score < 70:
 
         suggestions.append(
-            "Your resume has moderate similarity. "
-            "Consider improving the descriptions of relevant projects and skills."
+            "Your estimated resume match is moderate. "
+            "Improve the descriptions of relevant projects and skills."
         )
 
     else:
 
         suggestions.append(
-            "Your resume has good text similarity with the job description. "
-            "Continue checking that your experience supports the listed skills."
+            "Your resume has a strong text and skill match with "
+            "this job description. Check that every listed skill "
+            "is supported by your actual experience."
         )
 
     if missing_skills:
 
         suggestions.append(
-            "Review these skills from the job description: "
+            "The following job-related skills were not detected: "
             + ", ".join(missing_skills)
-            + ". Include only skills you genuinely possess."
+            + ". Add them only if you genuinely possess them."
         )
 
     for section, status in section_analysis.items():
@@ -436,15 +592,17 @@ def generate_suggestions(
             )
 
     suggestions.append(
-        "Use concise, action-oriented bullet points to explain your projects."
+        "Use concise, action-oriented descriptions in your projects."
     )
 
     suggestions.append(
-        "Mention technologies, tools and methods you actually used."
+        "Mention the programming languages, tools and technologies "
+        "you actually used."
     )
 
     suggestions.append(
-        "Include measurable outcomes only when you can accurately support them."
+        "Include measurable project outcomes only when you can "
+        "accurately support them."
     )
 
     return suggestions
@@ -490,14 +648,18 @@ def analyze_resume(resume_text, job_description):
         if word.lower() not in resume_keyword_set
     ]
 
-    score = calculate_similarity(
+    text_similarity = calculate_text_similarity(
         resume_text,
         job_description
     )
 
-    sections = analyze_resume_sections(
-        resume_text
+    score = calculate_match_score(
+        text_similarity,
+        matched_skills,
+        job_skills
     )
+
+    sections = analyze_resume_sections(resume_text)
 
     suggestions = generate_suggestions(
         score,
@@ -505,13 +667,12 @@ def analyze_resume(resume_text, job_description):
         sections
     )
 
-    rewritten_bullets = rewrite_bullet_points(
-        resume_text
-    )
+    rewritten_bullets = rewrite_bullet_points(resume_text)
 
     return {
         "similarity_score": score,
         "score": score,
+        "text_similarity": text_similarity,
         "matched_skills": matched_skills,
         "missing_skills": missing_skills,
         "matched_keywords": matched_keywords,
@@ -523,7 +684,7 @@ def analyze_resume(resume_text, job_description):
 
 
 # =====================================
-# GET RESUME FILE
+# GET UPLOADED RESUME
 # =====================================
 
 def get_resume_file():
@@ -582,9 +743,7 @@ def analyze():
             "error": "Please enter a job description."
         }), 400
 
-    resume_text = extract_resume_text(
-        uploaded_file
-    )
+    resume_text = extract_resume_text(uploaded_file)
 
     if not resume_text:
 
@@ -655,17 +814,34 @@ def create_pdf_report(results, job_description):
 
     story.append(Spacer(1, 15))
 
-    score = results.get(
-        "similarity_score",
-        results.get("score", 0)
+    score = results.get("similarity_score", 0)
+    text_score = results.get("text_similarity", 0)
+
+    story.append(
+        Paragraph(
+            f"Estimated Resume Match Score: <b>{score}%</b>",
+            heading_style
+        )
     )
 
     story.append(
         Paragraph(
-            f"Resume Match Score: <b>{score}%</b>",
-            heading_style
+            f"Text Similarity: {text_score}%",
+            normal_style
         )
     )
+
+    story.append(
+        Paragraph(
+            "Scoring method: 60% text similarity and 40% "
+            "recognized job-skill coverage when job skills are detected. "
+            "Otherwise, text similarity alone is used. "
+            "This is an estimate, not a hiring prediction.",
+            normal_style
+        )
+    )
+
+    story.append(Spacer(1, 10))
 
     story.append(
         HRFlowable(
@@ -686,10 +862,7 @@ def create_pdf_report(results, job_description):
         if not items:
 
             story.append(
-                Paragraph(
-                    "None found.",
-                    normal_style
-                )
+                Paragraph("None found.", normal_style)
             )
 
             return
@@ -705,25 +878,13 @@ def create_pdf_report(results, job_description):
 
             story.append(Spacer(1, 4))
 
-    add_list(
-        "Matched Skills",
-        results.get("matched_skills", [])
-    )
+    add_list("Matched Skills", results.get("matched_skills", []))
 
-    add_list(
-        "Missing Skills",
-        results.get("missing_skills", [])
-    )
+    add_list("Missing Skills", results.get("missing_skills", []))
 
-    add_list(
-        "Matched Keywords",
-        results.get("matched_keywords", [])
-    )
+    add_list("Matched Keywords", results.get("matched_keywords", []))
 
-    add_list(
-        "Missing Keywords",
-        results.get("missing_keywords", [])
-    )
+    add_list("Missing Keywords", results.get("missing_keywords", []))
 
     story.append(
         Paragraph(
@@ -732,9 +893,7 @@ def create_pdf_report(results, job_description):
         )
     )
 
-    for section, status in results.get(
-        "section_analysis", {}
-    ).items():
+    for section, status in results.get("section_analysis", {}).items():
 
         story.append(
             Paragraph(
@@ -812,9 +971,7 @@ def download_report():
             "error": "Please enter the job description again."
         }), 400
 
-    resume_text = extract_resume_text(
-        uploaded_file
-    )
+    resume_text = extract_resume_text(uploaded_file)
 
     if not resume_text:
 

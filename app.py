@@ -1,18 +1,29 @@
 ```python
 import io
 import re
+
 from flask import Flask, render_template, request, send_file, jsonify
 from pypdf import PdfReader
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from xml.sax.saxutils import escape
+
 from reportlab.lib.pagesizes import A4
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    HRFlowable
+)
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib import colors
 
+
 app = Flask(__name__)
+application = app
+
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
+
 
 SKILLS = [
     "python", "java", "c++", "sql", "machine learning", "deep learning",
@@ -23,62 +34,93 @@ SKILLS = [
 ]
 
 
+# Extract text from uploaded PDF
 def extract_resume_text(pdf_file):
     reader = PdfReader(pdf_file)
-    return "\n".join((page.extract_text() or "") for page in reader.pages)
+    return "\n".join(
+        (page.extract_text() or "") for page in reader.pages
+    )
 
 
+# Detect skills
 def extract_skills(text):
     text = text.lower()
     found = []
 
     for skill in SKILLS:
         pattern = r"(?<!\w)" + re.escape(skill) + r"(?!\w)"
+
         if re.search(pattern, text):
             found.append(skill)
 
     return found
 
 
+# Calculate resume similarity
 def calculate_similarity(resume, job_description):
     try:
         vectorizer = TfidfVectorizer(stop_words="english")
-        vectors = vectorizer.fit_transform([resume, job_description])
 
-        return round(
-            float(cosine_similarity(vectors[0:1], vectors[1:2])[0][0]) * 100,
-            2
-        )
+        vectors = vectorizer.fit_transform([
+            resume,
+            job_description
+        ])
+
+        similarity = cosine_similarity(
+            vectors[0:1],
+            vectors[1:2]
+        )[0][0]
+
+        return round(float(similarity) * 100, 2)
+
     except ValueError:
         return 0.0
 
 
+# Analyze resume
 def analyze_resume(resume, job_description):
+
     resume_skills = extract_skills(resume)
     job_skills = extract_skills(job_description)
 
-    matched_skills = [s for s in job_skills if s in resume_skills]
-    missing_skills = [s for s in job_skills if s not in resume_skills]
+    matched_skills = [
+        skill for skill in job_skills
+        if skill in resume_skills
+    ]
+
+    missing_skills = [
+        skill for skill in job_skills
+        if skill not in resume_skills
+    ]
 
     resume_words = set(
         re.findall(r"\b[a-zA-Z0-9+#.]+\b", resume.lower())
     )
+
     job_words = set(
         re.findall(r"\b[a-zA-Z0-9+#.]+\b", job_description.lower())
     )
 
     stop_words = {
-        "the", "and", "for", "with", "you", "are", "our", "this", "that",
-        "will", "your", "from", "have", "has", "who", "can", "all",
-        "not", "but", "their"
+        "the", "and", "for", "with", "you", "are", "our",
+        "this", "that", "will", "your", "from", "have",
+        "has", "who", "can", "all", "not", "but", "their"
     }
 
     important = [
-        w for w in job_words if len(w) > 2 and w not in stop_words
+        word for word in job_words
+        if len(word) > 2 and word not in stop_words
     ]
 
-    matched_keywords = [w for w in important if w in resume_words]
-    missing_keywords = [w for w in important if w not in resume_words]
+    matched_keywords = [
+        word for word in important
+        if word in resume_words
+    ]
+
+    missing_keywords = [
+        word for word in important
+        if word not in resume_words
+    ]
 
     return {
         "score": calculate_similarity(resume, job_description),
@@ -90,7 +132,9 @@ def analyze_resume(resume, job_description):
     }
 
 
+# Generate suggestions
 def generate_suggestions(missing_skills):
+
     skill_suggestions = {
         "python": "Practise Python programming and build small projects.",
         "java": "Learn Java OOP concepts and build a Java application.",
@@ -118,10 +162,10 @@ def generate_suggestions(missing_skills):
 
     suggestions = [
         skill_suggestions.get(
-            s.lower(),
-            f"Learn {s} and practise it through a small project."
+            skill.lower(),
+            f"Learn {skill} and practise it through a small project."
         )
-        for s in missing_skills
+        for skill in missing_skills
     ]
 
     if not suggestions:
@@ -133,7 +177,9 @@ def generate_suggestions(missing_skills):
     return suggestions
 
 
+# Check resume sections
 def analyze_resume_sections(resume_text):
+
     sections = {
         "Contact Information": ["email", "phone", "mobile", "linkedin"],
         "Professional Summary": ["summary", "objective", "profile"],
@@ -148,7 +194,10 @@ def analyze_resume_sections(resume_text):
     results = {}
 
     for section, keywords in sections.items():
-        found = any(k in text for k in keywords)
+
+        found = any(
+            keyword in text for keyword in keywords
+        )
 
         results[section] = {
             "present": found,
@@ -162,7 +211,9 @@ def analyze_resume_sections(resume_text):
     return results
 
 
+# Rewrite resume bullet points
 def rewrite_bullet_points(text):
+
     if not text.strip():
         return []
 
@@ -182,10 +233,11 @@ def rewrite_bullet_points(text):
     }
 
     strong_starters = (
-        "developed", "designed", "implemented", "built", "created",
-        "managed", "analyzed", "automated", "optimized", "led",
-        "engineered", "contributed", "supported", "executed",
-        "applied", "tested", "integrated"
+        "developed", "designed", "implemented", "built",
+        "created", "managed", "analyzed", "automated",
+        "optimized", "led", "engineered", "contributed",
+        "supported", "executed", "applied", "tested",
+        "integrated"
     )
 
     lines = [
@@ -197,9 +249,11 @@ def rewrite_bullet_points(text):
     rewritten = []
 
     for original in lines:
+
         line = original
 
         for weak, strong in weak_phrases.items():
+
             if line.lower().startswith(weak + " "):
                 line = strong + line[len(weak):]
                 break
@@ -218,7 +272,14 @@ def rewrite_bullet_points(text):
     return rewritten
 
 
-def create_pdf_report(result, section_results, suggestions, rewritten_bullets):
+# Generate PDF report
+def create_pdf_report(
+    result,
+    section_results,
+    suggestions,
+    rewritten_bullets
+):
+
     buffer = io.BytesIO()
 
     doc = SimpleDocTemplate(
@@ -273,13 +334,19 @@ def create_pdf_report(result, section_results, suggestions, rewritten_bullets):
         ("Matched Keywords", "matched_keywords"),
         ("Missing Keywords", "missing_keywords")
     ]:
-        story.append(Paragraph(heading, heading_style))
+
+        story.append(
+            Paragraph(heading, heading_style)
+        )
 
         items = result[key] or ["None detected."]
 
         for item in items:
             story.append(
-                Paragraph(f"- {escape(str(item))}", normal_style)
+                Paragraph(
+                    f"- {escape(str(item))}",
+                    normal_style
+                )
             )
 
     story.append(
@@ -287,6 +354,7 @@ def create_pdf_report(result, section_results, suggestions, rewritten_bullets):
     )
 
     for section, details in section_results.items():
+
         status = "Present" if details["present"] else "Missing"
 
         story.append(
@@ -297,7 +365,10 @@ def create_pdf_report(result, section_results, suggestions, rewritten_bullets):
         )
 
         story.append(
-            Paragraph(escape(details["suggestion"]), normal_style)
+            Paragraph(
+                escape(details["suggestion"]),
+                normal_style
+            )
         )
 
         story.append(Spacer(1, 5))
@@ -308,7 +379,10 @@ def create_pdf_report(result, section_results, suggestions, rewritten_bullets):
 
     for suggestion in suggestions:
         story.append(
-            Paragraph(f"- {escape(str(suggestion))}", normal_style)
+            Paragraph(
+                f"- {escape(str(suggestion))}",
+                normal_style
+            )
         )
 
     story.append(
@@ -316,7 +390,9 @@ def create_pdf_report(result, section_results, suggestions, rewritten_bullets):
     )
 
     if rewritten_bullets:
+
         for item in rewritten_bullets:
+
             story.append(
                 Paragraph(
                     f"<b>Original:</b> {escape(item['original'])}",
@@ -332,7 +408,9 @@ def create_pdf_report(result, section_results, suggestions, rewritten_bullets):
             )
 
             story.append(Spacer(1, 6))
+
     else:
+
         story.append(
             Paragraph(
                 "No bullet points were provided for rewriting.",
@@ -353,44 +431,65 @@ def create_pdf_report(result, section_results, suggestions, rewritten_bullets):
     )
 
     doc.build(story)
+
     buffer.seek(0)
 
     return buffer
 
 
+# Homepage
 @app.route("/", methods=["GET"])
 def home():
     return render_template("index.html")
 
 
-# NEW ROUTE: Analyze without reloading the page
+# Analyze resume without refreshing the page
 @app.route("/analyze", methods=["POST"])
 def analyze():
+
     uploaded_file = request.files.get("resume")
-    job_description = request.form.get("job_description", "").strip()
+
+    job_description = request.form.get(
+        "job_description", ""
+    ).strip()
+
     bullet_text = request.form.get("bullet_text", "")
 
     if not uploaded_file or not uploaded_file.filename:
-        return jsonify({"error": "Please upload your resume PDF first."}), 400
+        return jsonify({
+            "error": "Please upload your resume PDF first."
+        }), 400
 
     if not uploaded_file.filename.lower().endswith(".pdf"):
-        return jsonify({"error": "Please upload a PDF file."}), 400
+        return jsonify({
+            "error": "Please upload a PDF file."
+        }), 400
 
     if not job_description:
-        return jsonify({"error": "Please enter a job description."}), 400
+        return jsonify({
+            "error": "Please enter a job description."
+        }), 400
 
     try:
+
         resume_text = extract_resume_text(uploaded_file)
 
         if not resume_text.strip():
             return jsonify({
-                "error": "No readable text was found in this PDF. "
-                         "Please upload a text-based PDF."
+                "error": "No readable text was found in this PDF."
             }), 400
 
-        result = analyze_resume(resume_text, job_description)
+        result = analyze_resume(
+            resume_text,
+            job_description
+        )
+
         sections = analyze_resume_sections(resume_text)
-        suggestions = generate_suggestions(result["missing_skills"])
+
+        suggestions = generate_suggestions(
+            result["missing_skills"]
+        )
+
         rewritten = rewrite_bullet_points(bullet_text)
 
         return jsonify({
@@ -401,60 +500,22 @@ def analyze():
         })
 
     except Exception:
+
         app.logger.exception("Resume analysis failed")
+
         return jsonify({
             "error": "Could not analyze this PDF. Please check the file and try again."
         }), 400
 
 
-# Download the report using the same file still selected in the browser
+# Download PDF report
 @app.route("/download-report", methods=["POST"])
 def download_report():
+
     uploaded_file = request.files.get("resume")
-    job_description = request.form.get("job_description", "").strip()
-    bullet_text = request.form.get("bullet_text", "")
 
-    if not uploaded_file or not uploaded_file.filename or not job_description:
-        return "Please upload a PDF and enter a job description first.", 400
+    job_description = request.form.get(
+        "job_description", ""
+    ).strip()
 
-    if not uploaded_file.filename.lower().endswith(".pdf"):
-        return "Please upload a PDF file.", 400
-
-    try:
-        resume_text = extract_resume_text(uploaded_file)
-
-        if not resume_text.strip():
-            return "No readable text was found in this PDF.", 400
-
-        result = analyze_resume(resume_text, job_description)
-        sections = analyze_resume_sections(resume_text)
-        suggestions = generate_suggestions(result["missing_skills"])
-        rewritten = rewrite_bullet_points(bullet_text)
-
-        pdf = create_pdf_report(
-            result,
-            sections,
-            suggestions,
-            rewritten
-        )
-
-        return send_file(
-            pdf,
-            as_attachment=True,
-            download_name="AI_Resume_Analysis_Report.pdf",
-            mimetype="application/pdf"
-        )
-
-    except Exception:
-        app.logger.exception("PDF report generation failed")
-        return "Could not create the report. Please try again.", 400
-
-
-@app.errorhandler(413)
-def too_large(_error):
-    return "The uploaded PDF is too large. Please use a file smaller than 10 MB.", 413
-
-
-if __name__ == "__main__":
-    app.run(debug=True)
-```
+    bullet_text = request

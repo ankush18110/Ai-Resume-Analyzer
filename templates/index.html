@@ -1,57 +1,45 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>AI Resume Analyzer</title>
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
-    font-family: Arial, sans-serif;
     background: #f4f7fb;
     color: #1f2937;
+    font-family: Arial, Helvetica, sans-serif;
 }
 
 header {
     background: #123c69;
     color: white;
-    padding: 30px 15px;
     text-align: center;
+    padding: 30px 15px;
 }
 
-header h1 {
-    margin: 0 0 10px;
-}
-
-header p {
-    margin: 0;
-    color: #dbeafe;
-}
+header h1 { margin: 0 0 10px; }
 
 .container {
-    max-width: 1000px;
+    max-width: 950px;
     margin: 30px auto;
-    padding: 20px;
+    padding: 0 15px;
 }
 
 .card {
     background: white;
     padding: 25px;
-    border-radius: 12px;
     margin-bottom: 22px;
-    box-shadow: 0 3px 15px rgba(0,0,0,0.06);
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.07);
 }
 
-h2 {
-    color: #123c69;
-}
+h2, h3 { color: #123c69; }
 
 label {
     display: block;
@@ -59,13 +47,12 @@ label {
     margin: 18px 0 8px;
 }
 
-input[type="file"],
-textarea {
+input[type="file"], textarea {
     width: 100%;
-    padding: 13px;
+    padding: 12px;
     border: 1px solid #cbd5e1;
     border-radius: 7px;
-    font-family: Arial, sans-serif;
+    font-family: inherit;
 }
 
 textarea {
@@ -74,67 +61,73 @@ textarea {
 }
 
 button {
+    border: none;
+    padding: 13px 20px;
+    border-radius: 7px;
     background: #123c69;
     color: white;
-    padding: 13px 22px;
-    border: none;
-    border-radius: 7px;
-    cursor: pointer;
     font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
     margin-top: 18px;
 }
 
-button:hover {
-    background: #1d568e;
+button:hover { background: #1d568e; }
+
+button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
 }
 
-.download {
-    background: #15803d;
+.download-btn { background: #15803d; }
+.download-btn:hover { background: #166534; }
+
+.score {
+    font-size: 34px;
+    font-weight: bold;
+    color: #15803d;
 }
 
-.download:hover {
-    background: #166534;
+.result-list {
+    padding-left: 22px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.status {
+    padding: 12px;
+    border-radius: 7px;
+    margin-bottom: 15px;
+    display: none;
 }
 
 .error {
     background: #fee2e2;
     color: #991b1b;
+}
+
+.success {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.section-row {
+    padding: 12px 0;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.present { color: #15803d; font-weight: bold; }
+.missing { color: #dc2626; font-weight: bold; }
+
+.bullet-item {
+    background: #f8fafc;
     padding: 14px;
     border-radius: 7px;
-    margin-bottom: 20px;
+    margin: 12px 0;
+    overflow-wrap: anywhere;
 }
 
-.score {
-    font-size: 35px;
-    font-weight: bold;
-    color: #15803d;
-}
-
-.grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 15px;
-}
-
-.result-box {
-    background: #f8fafc;
-    padding: 15px;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
-}
-
-ul {
-    padding-left: 22px;
-    line-height: 1.8;
-}
-
-.present {
-    color: #15803d;
-}
-
-.missing {
-    color: #dc2626;
-}
+.hidden { display: none; }
 
 footer {
     text-align: center;
@@ -142,16 +135,10 @@ footer {
     color: #64748b;
 }
 
-@media(max-width: 600px) {
-    .container {
-        padding: 12px;
-    }
-
-    .card {
-        padding: 18px;
-    }
+@media(max-width:600px) {
+    .card { padding: 18px; }
+    header { padding: 24px 12px; }
 }
-
 </style>
 </head>
 
@@ -159,347 +146,307 @@ footer {
 
 <header>
     <h1>AI Resume Analyzer</h1>
-    <p>Analyze your resume and improve your job readiness</p>
+    <p>Analyze your resume and improve your job application</p>
 </header>
 
 <div class="container">
 
-    <!-- RESUME UPLOAD AND ANALYSIS -->
-
     <div class="card">
+        <h2>Upload Your Resume</h2>
 
-        <h2>Analyze Your Resume</h2>
+        <div id="errorBox" class="status error"></div>
+        <div id="successBox" class="status success"></div>
 
-        {% if error %}
-        <div class="error">{{ error }}</div>
-        {% endif %}
+        <form id="analysisForm">
 
-        <form id="analysisForm" method="POST"
-              action="/" enctype="multipart/form-data">
+            <label for="resume">Upload Resume (PDF only)</label>
+            <input
+                type="file"
+                id="resume"
+                name="resume"
+                accept=".pdf,application/pdf"
+                required
+            >
 
-            <label>Upload Resume (PDF)</label>
+            <label for="job_description">Job Description</label>
+            <textarea
+                id="job_description"
+                name="job_description"
+                placeholder="Paste the job description here..."
+                required
+            ></textarea>
 
-            <input type="file"
-                   name="resume"
-                   accept=".pdf"
-                   required>
+            <label for="bullet_text">Resume Bullet Points (Optional)</label>
+            <textarea
+                id="bullet_text"
+                name="bullet_text"
+                placeholder="Paste your resume bullet points here..."
+            ></textarea>
 
-            <label>Paste Job Description</label>
-
-            <textarea name="job_description"
-                      placeholder="Paste the complete job description here..."
-                      required>{{ job_description or '' }}</textarea>
-
-            <label>Resume Bullet Points (Optional)</label>
-
-            <textarea name="bullet_text"
-                      placeholder="Paste your resume bullet points here...">{{ bullet_text or '' }}</textarea>
-
-            <button type="submit">
+            <button type="submit" id="analyzeButton">
                 Analyze Resume
             </button>
 
         </form>
-
     </div>
 
+    <div id="results" class="hidden">
 
-    <!-- ANALYSIS RESULTS -->
-
-    {% if result %}
-
-    <div class="card">
-
-        <h2>Resume Analysis Results</h2>
-
-        <div class="result-box">
-
-            <p>Resume Similarity Score</p>
-
-            <div class="score">
-                {{ result.score }}%
-            </div>
-
+        <div class="card">
+            <h2>Resume Analysis Results</h2>
+            <h3>Resume Similarity Score</h3>
+            <div class="score" id="score"></div>
+            <p>Basic text similarity with the job description. This is not an official ATS score.</p>
         </div>
 
-        <div class="grid" style="margin-top:20px">
-
-            <div class="result-box">
-
-                <h3>Matched Skills</h3>
-
-                <ul>
-                    {% for skill in result.matched_skills %}
-                    <li class="present">{{ skill }}</li>
-                    {% else %}
-                    <li>None detected</li>
-                    {% endfor %}
-                </ul>
-
-            </div>
-
-            <div class="result-box">
-
-                <h3>Missing Skills</h3>
-
-                <ul>
-                    {% for skill in result.missing_skills %}
-                    <li class="missing">{{ skill }}</li>
-                    {% else %}
-                    <li>None detected</li>
-                    {% endfor %}
-                </ul>
-
-            </div>
-
-            <div class="result-box">
-
-                <h3>Matched Keywords</h3>
-
-                <ul>
-                    {% for word in result.matched_keywords %}
-                    <li>{{ word }}</li>
-                    {% else %}
-                    <li>None detected</li>
-                    {% endfor %}
-                </ul>
-
-            </div>
-
-            <div class="result-box">
-
-                <h3>Missing Keywords</h3>
-
-                <ul>
-                    {% for word in result.missing_keywords %}
-                    <li class="missing">{{ word }}</li>
-                    {% else %}
-                    <li>None detected</li>
-                    {% endfor %}
-                </ul>
-
-            </div>
-
+        <div class="card">
+            <h3>Matched Skills</h3>
+            <ul class="result-list" id="matchedSkills"></ul>
         </div>
 
-    </div>
-
-
-    <!-- RESUME SECTION ANALYSIS -->
-
-    {% if section_results %}
-
-    <div class="card">
-
-        <h2>Resume Section Analysis</h2>
-
-        {% for section, details in section_results.items() %}
-
-        <div class="result-box" style="margin-bottom:10px">
-
-            <strong>{{ section }}</strong>
-
-            <p class="{{ 'present' if details.present else 'missing' }}">
-                {{ 'Present' if details.present else 'Missing' }}
-            </p>
-
-            <p>{{ details.suggestion }}</p>
-
+        <div class="card">
+            <h3>Missing Skills</h3>
+            <ul class="result-list" id="missingSkills"></ul>
         </div>
 
-        {% endfor %}
-
-    </div>
-
-    {% endif %}
-
-
-    <!-- IMPROVEMENT SUGGESTIONS -->
-
-    {% if suggestions %}
-
-    <div class="card">
-
-        <h2>Improvement Suggestions</h2>
-
-        <ul>
-            {% for suggestion in suggestions %}
-            <li>{{ suggestion }}</li>
-            {% endfor %}
-        </ul>
-
-    </div>
-
-    {% endif %}
-
-
-    <!-- BULLET POINT REWRITER -->
-
-    {% if rewritten_bullets %}
-
-    <div class="card">
-
-        <h2>Resume Bullet Point Rewriter</h2>
-
-        {% for item in rewritten_bullets %}
-
-        <div class="result-box" style="margin-bottom:12px">
-
-            <p>
-                <strong>Original:</strong>
-                {{ item.original }}
-            </p>
-
-            <p>
-                <strong>Improved:</strong>
-                {{ item.rewritten }}
-            </p>
-
+        <div class="card">
+            <h3>Matched Keywords</h3>
+            <ul class="result-list" id="matchedKeywords"></ul>
         </div>
 
-        {% endfor %}
+        <div class="card">
+            <h3>Missing Keywords</h3>
+            <ul class="result-list" id="missingKeywords"></ul>
+        </div>
 
-    </div>
+        <div class="card">
+            <h3>Resume Section Improvement</h3>
+            <div id="sections"></div>
+        </div>
 
-    {% endif %}
+        <div class="card">
+            <h3>Improvement Suggestions</h3>
+            <ul class="result-list" id="suggestions"></ul>
+        </div>
 
+        <div class="card">
+            <h3>Resume Bullet Point Rewriter</h3>
+            <div id="rewrittenBullets"></div>
+        </div>
 
-    <!-- PDF REPORT DOWNLOAD -->
+        <div class="card">
+            <h2>Download Your Report</h2>
+            <p>Your analysis report is ready. You do not need to upload your resume again.</p>
 
-    <div class="card">
-
-        <h2>Download Your Report</h2>
-
-        <p>
-            Your resume analysis is complete.
-            Click below to download your PDF report.
-        </p>
-
-        <button type="button"
-                class="download"
+            <button
+                type="button"
+                class="download-btn"
                 id="downloadButton"
-                onclick="downloadReport()">
-
-            Download PDF Report
-
-        </button>
-
-        <p id="downloadStatus"></p>
+                onclick="downloadReport()"
+            >
+                Download PDF Report
+            </button>
+        </div>
 
     </div>
-
-    {% endif %}
 
 </div>
 
-
 <footer>
-    AI Resume Analyzer | Built with Python, Flask and Machine Learning
+    AI Resume Analyzer | Built with Python and Flask
 </footer>
 
-
 <script>
+const form = document.getElementById("analysisForm");
+const errorBox = document.getElementById("errorBox");
+const successBox = document.getElementById("successBox");
+const results = document.getElementById("results");
+const analyzeButton = document.getElementById("analyzeButton");
+const downloadButton = document.getElementById("downloadButton");
 
-async function downloadReport() {
+function showError(message) {
+    errorBox.textContent = message;
+    errorBox.style.display = "block";
+    successBox.style.display = "none";
+}
 
-    const analysisForm = document.getElementById("analysisForm");
+function showSuccess(message) {
+    successBox.textContent = message;
+    successBox.style.display = "block";
+    errorBox.style.display = "none";
+}
 
-    const fileInput = analysisForm.querySelector(
-        'input[name="resume"]'
-    );
+function addListItems(elementId, items) {
+    const element = document.getElementById(elementId);
+    element.replaceChildren();
 
-    const file = fileInput.files[0];
-
-    const status = document.getElementById("downloadStatus");
-
-    const button = document.getElementById("downloadButton");
-
-    if (!file) {
-
-        status.textContent =
-            "Please upload your resume and analyze it again before downloading.";
-
+    if (!items || items.length === 0) {
+        const li = document.createElement("li");
+        li.textContent = "None detected.";
+        element.appendChild(li);
         return;
-
     }
 
-    const formData = new FormData();
+    items.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        element.appendChild(li);
+    });
+}
 
-    formData.append("resume", file);
+function displayResults(data) {
+    const result = data.result;
 
-    formData.append(
-        "job_description",
-        analysisForm.querySelector('[name="job_description"]').value
-    );
+    document.getElementById("score").textContent =
+        result.score + "%";
 
-    formData.append(
-        "bullet_text",
-        analysisForm.querySelector('[name="bullet_text"]').value
-    );
+    addListItems("matchedSkills", result.matched_skills);
+    addListItems("missingSkills", result.missing_skills);
+    addListItems("matchedKeywords", result.matched_keywords);
+    addListItems("missingKeywords", result.missing_keywords);
+    addListItems("suggestions", data.suggestions);
+
+    const sectionsElement = document.getElementById("sections");
+    sectionsElement.replaceChildren();
+
+    Object.entries(data.section_results).forEach(([name, details]) => {
+        const row = document.createElement("div");
+        row.className = "section-row";
+
+        const heading = document.createElement("strong");
+        heading.textContent = name + ": ";
+
+        const status = document.createElement("span");
+        status.textContent = details.present ? "Present" : "Missing";
+        status.className = details.present ? "present" : "missing";
+
+        const suggestion = document.createElement("p");
+        suggestion.textContent = details.suggestion;
+
+        row.append(heading, status, suggestion);
+        sectionsElement.appendChild(row);
+    });
+
+    const bulletsElement = document.getElementById("rewrittenBullets");
+    bulletsElement.replaceChildren();
+
+    if (!data.rewritten_bullets || data.rewritten_bullets.length === 0) {
+        const p = document.createElement("p");
+        p.textContent = "No bullet points were provided for rewriting.";
+        bulletsElement.appendChild(p);
+    } else {
+        data.rewritten_bullets.forEach(item => {
+            const box = document.createElement("div");
+            box.className = "bullet-item";
+
+            const original = document.createElement("p");
+            original.textContent = "Original: " + item.original;
+
+            const rewritten = document.createElement("p");
+            rewritten.textContent = "Improved: " + item.rewritten;
+
+            box.append(original, rewritten);
+            bulletsElement.appendChild(box);
+        });
+    }
+
+    results.classList.remove("hidden");
+    results.scrollIntoView({ behavior: "smooth" });
+}
+
+form.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    errorBox.style.display = "none";
+    successBox.style.display = "none";
+
+    const fileInput = document.getElementById("resume");
+
+    if (!fileInput.files.length) {
+        showError("Please upload your resume PDF first.");
+        return;
+    }
+
+    analyzeButton.disabled = true;
+    analyzeButton.textContent = "Analyzing...";
+
+    results.classList.add("hidden");
 
     try {
+        const formData = new FormData(form);
 
-        button.disabled = true;
+        const response = await fetch("/analyze", {
+            method: "POST",
+            body: formData
+        });
 
-        button.textContent = "Generating PDF...";
+        const data = await response.json();
 
-        status.textContent = "Please wait while your report is generated.";
+        if (!response.ok) {
+            throw new Error(data.error || "Analysis failed.");
+        }
+
+        displayResults(data);
+        showSuccess("Resume analyzed successfully!");
+
+    } catch (error) {
+        showError(error.message || "Something went wrong. Please try again.");
+    } finally {
+        analyzeButton.disabled = false;
+        analyzeButton.textContent = "Analyze Resume";
+    }
+});
+
+async function downloadReport() {
+    const fileInput = document.getElementById("resume");
+
+    if (!fileInput.files.length) {
+        showError("Please select your resume PDF and analyze it again.");
+        return;
+    }
+
+    downloadButton.disabled = true;
+    downloadButton.textContent = "Generating PDF...";
+
+    errorBox.style.display = "none";
+
+    try {
+        const formData = new FormData(form);
 
         const response = await fetch("/download-report", {
-
             method: "POST",
-
             body: formData
-
         });
 
         if (!response.ok) {
-
-            const errorMessage = await response.text();
-
-            throw new Error(errorMessage || "PDF generation failed.");
-
+            const message = await response.text();
+            throw new Error(message || "Could not generate PDF.");
         }
 
         const blob = await response.blob();
-
-        const url = window.URL.createObjectURL(blob);
+        const url = URL.createObjectURL(blob);
 
         const link = document.createElement("a");
-
         link.href = url;
-
         link.download = "AI_Resume_Analysis_Report.pdf";
 
         document.body.appendChild(link);
-
         link.click();
-
         link.remove();
 
-        window.URL.revokeObjectURL(url);
+        URL.revokeObjectURL(url);
 
-        status.textContent = "Your PDF report has been downloaded successfully!";
+        showSuccess("Your PDF report has been downloaded!");
 
+    } catch (error) {
+        showError(error.message || "PDF download failed. Please try again.");
+    } finally {
+        downloadButton.disabled = false;
+        downloadButton.textContent = "Download PDF Report";
     }
-
-    catch (error) {
-
-        status.textContent = "Error: " + error.message;
-
-    }
-
-    finally {
-
-        button.disabled = false;
-
-        button.textContent = "Download PDF Report";
-
-    }
-
 }
-
 </script>
 
 </body>
 </html>
+```

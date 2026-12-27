@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <title>AI Resume Analyzer</title>
 
 <style>
@@ -91,6 +92,10 @@ button:hover {
     background: #15803d;
 }
 
+.download:hover {
+    background: #166534;
+}
+
 .error {
     background: #fee2e2;
     color: #991b1b;
@@ -146,6 +151,7 @@ footer {
         padding: 18px;
     }
 }
+
 </style>
 </head>
 
@@ -158,42 +164,70 @@ footer {
 
 <div class="container">
 
+    <!-- RESUME UPLOAD AND ANALYSIS -->
+
     <div class="card">
+
         <h2>Analyze Your Resume</h2>
 
         {% if error %}
         <div class="error">{{ error }}</div>
         {% endif %}
 
-        <form method="POST" action="/" enctype="multipart/form-data">
+        <form id="analysisForm" method="POST"
+              action="/" enctype="multipart/form-data">
 
             <label>Upload Resume (PDF)</label>
-            <input type="file" name="resume" accept=".pdf" required>
+
+            <input type="file"
+                   name="resume"
+                   accept=".pdf"
+                   required>
 
             <label>Paste Job Description</label>
-            <textarea name="job_description" placeholder="Paste the complete job description here..." required>{{ job_description or '' }}</textarea>
+
+            <textarea name="job_description"
+                      placeholder="Paste the complete job description here..."
+                      required>{{ job_description or '' }}</textarea>
 
             <label>Resume Bullet Points (Optional)</label>
-            <textarea name="bullet_text" placeholder="Paste your resume bullet points here...">{{ bullet_text or '' }}</textarea>
 
-            <button type="submit">Analyze Resume</button>
+            <textarea name="bullet_text"
+                      placeholder="Paste your resume bullet points here...">{{ bullet_text or '' }}</textarea>
+
+            <button type="submit">
+                Analyze Resume
+            </button>
+
         </form>
+
     </div>
+
+
+    <!-- ANALYSIS RESULTS -->
 
     {% if result %}
 
     <div class="card">
+
         <h2>Resume Analysis Results</h2>
 
         <div class="result-box">
+
             <p>Resume Similarity Score</p>
-            <div class="score">{{ result.score }}%</div>
+
+            <div class="score">
+                {{ result.score }}%
+            </div>
+
         </div>
 
         <div class="grid" style="margin-top:20px">
 
             <div class="result-box">
+
                 <h3>Matched Skills</h3>
+
                 <ul>
                     {% for skill in result.matched_skills %}
                     <li class="present">{{ skill }}</li>
@@ -201,10 +235,13 @@ footer {
                     <li>None detected</li>
                     {% endfor %}
                 </ul>
+
             </div>
 
             <div class="result-box">
+
                 <h3>Missing Skills</h3>
+
                 <ul>
                     {% for skill in result.missing_skills %}
                     <li class="missing">{{ skill }}</li>
@@ -212,10 +249,13 @@ footer {
                     <li>None detected</li>
                     {% endfor %}
                 </ul>
+
             </div>
 
             <div class="result-box">
+
                 <h3>Matched Keywords</h3>
+
                 <ul>
                     {% for word in result.matched_keywords %}
                     <li>{{ word }}</li>
@@ -223,10 +263,13 @@ footer {
                     <li>None detected</li>
                     {% endfor %}
                 </ul>
+
             </div>
 
             <div class="result-box">
+
                 <h3>Missing Keywords</h3>
+
                 <ul>
                     {% for word in result.missing_keywords %}
                     <li class="missing">{{ word }}</li>
@@ -234,69 +277,229 @@ footer {
                     <li>None detected</li>
                     {% endfor %}
                 </ul>
+
             </div>
 
         </div>
+
     </div>
 
+
+    <!-- RESUME SECTION ANALYSIS -->
+
     {% if section_results %}
+
     <div class="card">
+
         <h2>Resume Section Analysis</h2>
+
         {% for section, details in section_results.items() %}
+
         <div class="result-box" style="margin-bottom:10px">
+
             <strong>{{ section }}</strong>
+
             <p class="{{ 'present' if details.present else 'missing' }}">
                 {{ 'Present' if details.present else 'Missing' }}
             </p>
+
             <p>{{ details.suggestion }}</p>
+
         </div>
+
         {% endfor %}
+
     </div>
+
     {% endif %}
 
+
+    <!-- IMPROVEMENT SUGGESTIONS -->
+
     {% if suggestions %}
+
     <div class="card">
+
         <h2>Improvement Suggestions</h2>
+
         <ul>
             {% for suggestion in suggestions %}
             <li>{{ suggestion }}</li>
             {% endfor %}
         </ul>
+
     </div>
+
     {% endif %}
+
+
+    <!-- BULLET POINT REWRITER -->
 
     {% if rewritten_bullets %}
+
     <div class="card">
+
         <h2>Resume Bullet Point Rewriter</h2>
+
         {% for item in rewritten_bullets %}
+
         <div class="result-box" style="margin-bottom:12px">
-            <p><strong>Original:</strong> {{ item.original }}</p>
-            <p><strong>Improved:</strong> {{ item.rewritten }}</p>
+
+            <p>
+                <strong>Original:</strong>
+                {{ item.original }}
+            </p>
+
+            <p>
+                <strong>Improved:</strong>
+                {{ item.rewritten }}
+            </p>
+
         </div>
+
         {% endfor %}
+
     </div>
+
     {% endif %}
 
+
+    <!-- PDF REPORT DOWNLOAD -->
+
     <div class="card">
+
         <h2>Download Your Report</h2>
 
-        <form method="POST" action="/download-report" enctype="multipart/form-data">
-            <input type="hidden" name="job_description" value="{{ job_description }}">
-            <input type="hidden" name="bullet_text" value="{{ bullet_text }}">
-            <p>Upload the same PDF again to generate your downloadable report.</p>
-            <label>Resume PDF</label>
-            <input type="file" name="resume" accept=".pdf" required>
-            <button type="submit" class="download">Download PDF Report</button>
-        </form>
+        <p>
+            Your resume analysis is complete.
+            Click below to download your PDF report.
+        </p>
+
+        <button type="button"
+                class="download"
+                id="downloadButton"
+                onclick="downloadReport()">
+
+            Download PDF Report
+
+        </button>
+
+        <p id="downloadStatus"></p>
+
     </div>
 
     {% endif %}
 
 </div>
 
+
 <footer>
     AI Resume Analyzer | Built with Python, Flask and Machine Learning
 </footer>
+
+
+<script>
+
+async function downloadReport() {
+
+    const analysisForm = document.getElementById("analysisForm");
+
+    const fileInput = analysisForm.querySelector(
+        'input[name="resume"]'
+    );
+
+    const file = fileInput.files[0];
+
+    const status = document.getElementById("downloadStatus");
+
+    const button = document.getElementById("downloadButton");
+
+    if (!file) {
+
+        status.textContent =
+            "Please upload your resume and analyze it again before downloading.";
+
+        return;
+
+    }
+
+    const formData = new FormData();
+
+    formData.append("resume", file);
+
+    formData.append(
+        "job_description",
+        analysisForm.querySelector('[name="job_description"]').value
+    );
+
+    formData.append(
+        "bullet_text",
+        analysisForm.querySelector('[name="bullet_text"]').value
+    );
+
+    try {
+
+        button.disabled = true;
+
+        button.textContent = "Generating PDF...";
+
+        status.textContent = "Please wait while your report is generated.";
+
+        const response = await fetch("/download-report", {
+
+            method: "POST",
+
+            body: formData
+
+        });
+
+        if (!response.ok) {
+
+            const errorMessage = await response.text();
+
+            throw new Error(errorMessage || "PDF generation failed.");
+
+        }
+
+        const blob = await response.blob();
+
+        const url = window.URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+
+        link.download = "AI_Resume_Analysis_Report.pdf";
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        link.remove();
+
+        window.URL.revokeObjectURL(url);
+
+        status.textContent = "Your PDF report has been downloaded successfully!";
+
+    }
+
+    catch (error) {
+
+        status.textContent = "Error: " + error.message;
+
+    }
+
+    finally {
+
+        button.disabled = false;
+
+        button.textContent = "Download PDF Report";
+
+    }
+
+}
+
+</script>
 
 </body>
 </html>

@@ -1,0 +1,302 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Resume Analyzer</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f7fb;
+    color: #1f2937;
+}
+
+header {
+    background: #123c69;
+    color: white;
+    padding: 30px 15px;
+    text-align: center;
+}
+
+header h1 {
+    margin: 0 0 10px;
+}
+
+header p {
+    margin: 0;
+    color: #dbeafe;
+}
+
+.container {
+    max-width: 1000px;
+    margin: 30px auto;
+    padding: 20px;
+}
+
+.card {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    margin-bottom: 22px;
+    box-shadow: 0 3px 15px rgba(0,0,0,0.06);
+}
+
+h2 {
+    color: #123c69;
+}
+
+label {
+    display: block;
+    font-weight: bold;
+    margin: 18px 0 8px;
+}
+
+input[type="file"],
+textarea {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-family: Arial, sans-serif;
+}
+
+textarea {
+    min-height: 130px;
+    resize: vertical;
+}
+
+button {
+    background: #123c69;
+    color: white;
+    padding: 13px 22px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 15px;
+    margin-top: 18px;
+}
+
+button:hover {
+    background: #1d568e;
+}
+
+.download {
+    background: #15803d;
+}
+
+.error {
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 14px;
+    border-radius: 7px;
+    margin-bottom: 20px;
+}
+
+.score {
+    font-size: 35px;
+    font-weight: bold;
+    color: #15803d;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 15px;
+}
+
+.result-box {
+    background: #f8fafc;
+    padding: 15px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+ul {
+    padding-left: 22px;
+    line-height: 1.8;
+}
+
+.present {
+    color: #15803d;
+}
+
+.missing {
+    color: #dc2626;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #64748b;
+}
+
+@media(max-width: 600px) {
+    .container {
+        padding: 12px;
+    }
+
+    .card {
+        padding: 18px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>AI Resume Analyzer</h1>
+    <p>Analyze your resume and improve your job readiness</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>Analyze Your Resume</h2>
+
+        {% if error %}
+        <div class="error">{{ error }}</div>
+        {% endif %}
+
+        <form method="POST" action="/" enctype="multipart/form-data">
+
+            <label>Upload Resume (PDF)</label>
+            <input type="file" name="resume" accept=".pdf" required>
+
+            <label>Paste Job Description</label>
+            <textarea name="job_description" placeholder="Paste the complete job description here..." required>{{ job_description or '' }}</textarea>
+
+            <label>Resume Bullet Points (Optional)</label>
+            <textarea name="bullet_text" placeholder="Paste your resume bullet points here...">{{ bullet_text or '' }}</textarea>
+
+            <button type="submit">Analyze Resume</button>
+        </form>
+    </div>
+
+    {% if result %}
+
+    <div class="card">
+        <h2>Resume Analysis Results</h2>
+
+        <div class="result-box">
+            <p>Resume Similarity Score</p>
+            <div class="score">{{ result.score }}%</div>
+        </div>
+
+        <div class="grid" style="margin-top:20px">
+
+            <div class="result-box">
+                <h3>Matched Skills</h3>
+                <ul>
+                    {% for skill in result.matched_skills %}
+                    <li class="present">{{ skill }}</li>
+                    {% else %}
+                    <li>None detected</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="result-box">
+                <h3>Missing Skills</h3>
+                <ul>
+                    {% for skill in result.missing_skills %}
+                    <li class="missing">{{ skill }}</li>
+                    {% else %}
+                    <li>None detected</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="result-box">
+                <h3>Matched Keywords</h3>
+                <ul>
+                    {% for word in result.matched_keywords %}
+                    <li>{{ word }}</li>
+                    {% else %}
+                    <li>None detected</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="result-box">
+                <h3>Missing Keywords</h3>
+                <ul>
+                    {% for word in result.missing_keywords %}
+                    <li class="missing">{{ word }}</li>
+                    {% else %}
+                    <li>None detected</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+        </div>
+    </div>
+
+    {% if section_results %}
+    <div class="card">
+        <h2>Resume Section Analysis</h2>
+        {% for section, details in section_results.items() %}
+        <div class="result-box" style="margin-bottom:10px">
+            <strong>{{ section }}</strong>
+            <p class="{{ 'present' if details.present else 'missing' }}">
+                {{ 'Present' if details.present else 'Missing' }}
+            </p>
+            <p>{{ details.suggestion }}</p>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if suggestions %}
+    <div class="card">
+        <h2>Improvement Suggestions</h2>
+        <ul>
+            {% for suggestion in suggestions %}
+            <li>{{ suggestion }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {% if rewritten_bullets %}
+    <div class="card">
+        <h2>Resume Bullet Point Rewriter</h2>
+        {% for item in rewritten_bullets %}
+        <div class="result-box" style="margin-bottom:12px">
+            <p><strong>Original:</strong> {{ item.original }}</p>
+            <p><strong>Improved:</strong> {{ item.rewritten }}</p>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+        <h2>Download Your Report</h2>
+
+        <form method="POST" action="/download-report" enctype="multipart/form-data">
+            <input type="hidden" name="job_description" value="{{ job_description }}">
+            <input type="hidden" name="bullet_text" value="{{ bullet_text }}">
+            <p>Upload the same PDF again to generate your downloadable report.</p>
+            <label>Resume PDF</label>
+            <input type="file" name="resume" accept=".pdf" required>
+            <button type="submit" class="download">Download PDF Report</button>
+        </form>
+    </div>
+
+    {% endif %}
+
+</div>
+
+<footer>
+    AI Resume Analyzer | Built with Python, Flask and Machine Learning
+</footer>
+
+</body>
+</html>
